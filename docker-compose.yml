@@ -1,0 +1,49 @@
+version: "3.8"
+services:
+  redis:
+    image: redis:7
+    container_name: hotel-redis
+    ports:
+      - "6379:6379"
+
+  temporal:
+    image: temporalio/auto-setup:1.18.0
+    container_name: hotel-temporal
+    environment:
+      - DB=postgresql12
+      - DB_PORT=5432
+      - POSTGRES_USER=temporal
+      - POSTGRES_PWD=temporal
+      - POSTGRES_SEEDS=postgresql
+      - DYNAMIC_CONFIG_FILE_PATH=config/dynamicconfig/development-sql.yaml
+    ports:
+      - "7233:7233"
+      - "8088:8088"
+    depends_on:
+      - postgresql
+
+  postgresql:
+    image: postgres:14
+    container_name: hotel-postgres
+    environment:
+      - POSTGRES_PASSWORD=temporal
+      - POSTGRES_USER=temporal
+      - POSTGRES_DB=temporal
+    ports:
+      - "5432:5432"
+
+  app:
+    build: .
+    container_name: hotel-app
+    environment:
+      - PORT=3000
+      - APP_BASE_URL=http://localhost:3000
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+      - TEMPORAL_ADDRESS=temporal:7233
+    ports:
+      - "3000:3000"
+    depends_on:
+      - redis
+      - temporal
+    command: npm run dev
